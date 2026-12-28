@@ -129,6 +129,43 @@ R_E_EQ_UNPARSED = _register(Rule(
     requires_block=True, requires_eq=True,
 ))
 
+R_E_OP_UNKNOWN = _register(Rule(
+    code="E_OP_UNKNOWN",
+    severity=Severity.ERROR,
+    fixability=Fixability.NONE,
+    title="Неизвестная операция патча",
+    description="op не входит в реестр операций ArticlePatch.",
+    ui_action=None,
+))
+
+R_E_OP_TARGET_MISSING = _register(Rule(
+    code="E_OP_TARGET_MISSING",
+    severity=Severity.ERROR,
+    fixability=Fixability.NONE,
+    title="Цель операции не найдена",
+    description="delete_*/link_*/upsert_equation ссылается на несуществующий "
+                "block/eq/symbol либо на отсутствующее обязательное поле.",
+    ui_action="open-article",
+))
+
+R_E_OP_DUPLICATE_ID = _register(Rule(
+    code="E_OP_DUPLICATE_ID",
+    severity=Severity.ERROR,
+    fixability=Fixability.NONE,
+    title="Дубликат операции в патче",
+    description="Две upsert_* операции с одним id в одном патче.",
+    ui_action=None,
+))
+
+R_W_OP_NOOP = _register(Rule(
+    code="W_OP_NOOP",
+    severity=Severity.WARNING,
+    fixability=Fixability.SAFE,
+    title="Операция ничего не меняет",
+    description="Повторный линк/удаление отсутствующей связи.",
+    ui_action="fix-safe",
+))
+
 
 # ============================================================
 # Хелперы для валидатора

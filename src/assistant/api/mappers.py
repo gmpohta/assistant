@@ -1,23 +1,37 @@
-from assistant.domain.models.article import Article, Block, Equation, Symbol
+from __future__ import annotations
+from assistant.domain.models.article import Article, Symbol, Equation, Block
 from assistant.domain.dto.article_dto import ValidationIssue
-from assistant.api.schemas import (
-    SymbolOut, SymbolFormOut, EquationOut, BlockOut, ArticleOut,
-    ValidationIssueOut,
-)
+from . import schemas
 
 
-def sym_to_out(s: Symbol) -> SymbolOut:
-    return SymbolOut(
-        key=s.key,
-        forms=[SymbolFormOut.model_validate(f) for f in s.forms],
-        tags=list(s.tags),
-        meaning=s.meaning,
-        used_in=list(s.used_in),
+def issue_out(i: ValidationIssue) -> schemas.IssueOut:
+    return schemas.IssueOut(
+        code=i.code,
+        severity=i.severity,
+        message=i.message,
+        fixable=getattr(i, "fixable", False),
+        block_id=getattr(i, "block_id", None),
+        eq_id=getattr(i, "eq_id", None),
+        symbol_key=getattr(i, "symbol_key", None),
+        payload=getattr(i, "payload", {}) or {},
     )
 
 
-def eq_to_out(e: Equation) -> EquationOut:
-    return EquationOut(
+def symbol_out(art: Article, s: Symbol) -> schemas.SymbolOut:
+    return schemas.SymbolOut(
+        key=s.key,
+        forms=[schemas.SymbolFormOut(
+            latex=f.latex, is_canonical=f.is_canonical, note=f.note
+        ) for f in s.forms],
+        tags=list(s.tags),
+        meaning=s.meaning,
+        canon_latex=s.canon_latex,
+        used_in=art.used_in_of(s.key),
+    )
+
+
+def equation_out(e: Equation) -> schemas.EquationOut:
+    return schemas.EquationOut(
         eq_id=e.eq_id,
         latex=e.latex,
         block_id=e.block_id,
@@ -28,8 +42,8 @@ def eq_to_out(e: Equation) -> EquationOut:
     )
 
 
-def blk_to_out(b: Block) -> BlockOut:
-    return BlockOut(
+def block_out(art: Article, b: Block) -> schemas.BlockOut:
+    return schemas.BlockOut(
         block_id=b.block_id,
         order=b.order,
         title=b.title,
@@ -37,22 +51,28 @@ def blk_to_out(b: Block) -> BlockOut:
         latex_body=b.latex_body,
         eq_ids=list(b.eq_ids),
         symbol_keys=list(b.symbol_keys),
-        refs_eq=list(b.refs_eq),
-        refs_sym=list(b.refs_sym),
+        refs_eq=art.refs_eq_of(b.block_id),
+        refs_sym=art.refs_sym_of(b.block_id),
     )
 
 
-def article_to_out(a: Article) -> ArticleOut:
-    return ArticleOut(
-        title=a.title,
-        preamble=a.preamble,
-        next_block_num=a.next_block_num,
-        next_eq_num=a.next_eq_num,
-        symbols={k: sym_to_out(v) for k, v in a.symbols.items()},
-        equations={k: eq_to_out(v) for k, v in a.equations.items()},
-        blocks={k: blk_to_out(v) for k, v in a.blocks.items()},
+def article_out(art: Article) -> schemas.ArticleOut:
+    return schemas.ArticleOut(
+        title=art.title,
+        preamble=art.preamble,
+        next_block_num=art.next_block_num,
+        next_eq_num=art.next_eq_num,
+        symbols=[symbol_out(art, s) for s in art.symbols.values()],
+        equations=[equation_out(e) for e in art.equations.values()],
+        blocks=[block_out(art, b) for b in sorted(
+            art.blocks.values(), key=lambda x: x.order
+        )],
     )
 
 
-def issues_to_out(issues: list[ValidationIssue]) -> list[ValidationIssueOut]:
-    return [ValidationIssueOut.model_validate(i) for i in issues]
+def patch_result_out(result) -> schemas.PatchResultOut:
+    return schemas.PatchResultOut(
+        applied=result.applied,
+        issues=[issue_out(i) for i in result.issues],
+        article=article_out(result.article),
+    )

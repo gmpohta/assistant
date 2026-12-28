@@ -5,6 +5,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from assistant.api.errors import ApiError, api_error_handler
 from assistant.config import Settings
 from assistant.infrastructure.container import build_container
 
@@ -39,3 +40,4 @@ async def index(request: Request):
 
 
 app.include_router(routes.router, prefix='/api')
+app.add_exception_handler(ApiError, api_error_handler)

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from assistant.application.article_service import ArticleService
+from assistant.application.article_diff_service import ArticleDiffService
 from assistant.config import Settings
 from assistant.domain.ports import (
     ArticleParser,
@@ -27,6 +28,7 @@ class Container:
     renderer: ArticleRenderer
     validator: ArticleValidator
     article_service: ArticleService
+    article_diff_service: ArticleDiffService
 
     def close(self) -> None:
         try:
@@ -52,12 +54,12 @@ def build_container(config: Settings) -> Container:
     parser: ArticleParser = LatexArticleParser()
     renderer: ArticleRenderer = LatexArticleRenderer()
     validator: ArticleValidator = LatexArticleValidator()
+    
+    article_diff_service = ArticleDiffService()
 
     article_service = ArticleService(
         repo=article_repo,
-        parser=parser,
         validator=validator,
-        renderer=renderer,
     )
 
     return Container(
@@ -68,4 +70,5 @@ def build_container(config: Settings) -> Container:
         renderer=renderer,
         validator=validator,
         article_service=article_service,
+        article_diff_service=article_diff_service
     )

@@ -1,6 +1,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional, Any, Literal
+from assistant.domain.models.article import Article
 
 
 @dataclass
@@ -103,6 +104,6 @@ class ArticlePatch:
 
 @dataclass(frozen=True)
 class PatchResult:
-    article: "Article"  # noqa: F821 — forward ref, чтобы не тянуть модель сюда
-    issues: list["ValidationIssue"] = field(default_factory=list)  # noqa: F821
+    article: Article
+    issues: list["ValidationIssue"] = field(default_factory=list)
     applied: bool = False

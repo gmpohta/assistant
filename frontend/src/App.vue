@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, nextTick } from "vue";
-import { store, loadArticle, setStatus } from "./store/index.js";
+import { store, loadArticle, openDialog } from "./store/index.js";
 import GraphPanel from "./components/GraphPanel.vue";
 import EditorPanel from "./components/EditorPanel.vue";
 import ChatPanel from "./components/ChatPanel.vue";
@@ -8,54 +8,53 @@ import IssuesPanel from "./components/IssuesPanel.vue";
 import SymbolNewDialog from "./components/SymbolNewDialog.vue";
 import SymbolEditDialog from "./components/SymbolEditDialog.vue";
 import EquationDialog from "./components/EquationDialog.vue";
-import { fixSafe, deleteSymbol, addForm, removeForm } from "./composables/useArticleActions.js";
+import BlockDialog from "./components/BlockDialog.vue";
+import { linkEquation } from "./composables/useArticleActions.js";
 
-const dialog = ref(null);
 const editorPanel = ref(null);
 const graphPanel = ref(null);
 
-function onIssueAction(action, issue) {
-  switch (action) {
+function findBlock(blockId) {
+  return store.article?.blocks?.[blockId] || null;
+}
+function findEquation(eqId) {
+  return store.article?.equations?.[eqId] || null;
+}
+
+async function onIssueAction(actionId, issue) {
+  switch (actionId) {
     case "create-symbol":
-      dialog.value = { type: "symbol", latex: issue.payload?.latex || "", blockId: issue.block_id };
+      openDialog({
+        type: "symbol-new",
+        latex: issue.payload?.latex || "",
+        blockId: issue.block_id || null,
+      });
       break;
-    case "parse-equation":
-      dialog.value = { type: "equation", eqId: issue.eq_id, blockId: issue.block_id };
+    case "create-equation":
+      openDialog({
+        type: "equation-new",
+        blockId: issue.block_id || null,
+        eqId: issue.eq_id || null,
+      });
       break;
-    case "remove-ref":
-      fixSafe();
+    case "open-block": {
+      const b = findBlock(issue.block_id);
+      if (b) openDialog({ type: "block-edit", block: b });
+      break;
+    }
+    case "open-equation": {
+      const eq = findEquation(issue.eq_id);
+      if (eq) openDialog({ type: "equation-edit", eq });
+      break;
+    }
+    case "move-eq":
+    case "link-eq":
+      if (issue.block_id && issue.eq_id) await linkEquation(issue.block_id, issue.eq_id);
       break;
     case "open-symbols":
       graphPanel.value?.switchTab("symbols");
       break;
-    case "move-eq":
-      setStatus("move-eq не реализован на API", "warn");
-      break;
   }
-}
-
-function openEditSymbol(sym) {
-  dialog.value = { type: "symbol-edit", sym };
-}
-
-async function onDeleteSymbol(key) {
-  if (!confirm(`Удалить символ ${key}?`)) return;
-  await deleteSymbol(key);
-}
-
-async function onAddForm(key) {
-  const latex = prompt("LaTeX формы:");
-  if (!latex || !latex.trim()) return;
-  await addForm(key, latex);
-}
-
-async function onRemoveForm(key, latex) {
-  if (!confirm(`Удалить форму ${latex}?`)) return;
-  await removeForm(key, latex);
-}
-
-function closeDialog() {
-  dialog.value = null;
 }
 
 onMounted(async () => {
@@ -67,32 +66,27 @@ onMounted(async () => {
 
 <template>
   <div id="layout">
-    <GraphPanel
-      ref="graphPanel"
-      @edit-symbol="openEditSymbol"
-      @delete-symbol="onDeleteSymbol"
-      @add-form="onAddForm"
-      @remove-form="onRemoveForm"
-    />
+    <GraphPanel ref="graphPanel" />
 
     <EditorPanel ref="editorPanel" />
 
     <ChatPanel />
 
-    <IssuesPanel :issues="store.issues" @action="onIssueAction" @fix-safe="fixSafe" />
+    <IssuesPanel :issues="store.issues" @action="onIssueAction" />
 
     <SymbolNewDialog
-      v-if="dialog?.type === 'symbol'"
-      :latex="dialog.latex"
-      :block-id="dialog.blockId"
-      @close="closeDialog"
+      v-if="store.dialog?.type === 'symbol-new'"
+      :latex="store.dialog.latex"
+      :block-id="store.dialog.blockId"
     />
-    <SymbolEditDialog v-if="dialog?.type === 'symbol-edit'" :sym="dialog.sym" @close="closeDialog" />
+    <SymbolEditDialog v-else-if="store.dialog?.type === 'symbol-edit'" :sym="store.dialog.sym" />
     <EquationDialog
-      v-if="dialog?.type === 'equation'"
-      :eq-id="dialog.eqId"
-      :block-id="dialog.blockId"
-      @close="closeDialog"
+      v-else-if="store.dialog?.type === 'equation-new'"
+      :block-id="store.dialog.blockId"
+      :eq-id="store.dialog.eqId"
     />
+    <EquationDialog v-else-if="store.dialog?.type === 'equation-edit'" :eq="store.dialog.eq" />
+    <BlockDialog v-else-if="store.dialog?.type === 'block-new'" />
+    <BlockDialog v-else-if="store.dialog?.type === 'block-edit'" :block="store.dialog.block" />
   </div>
 </template>

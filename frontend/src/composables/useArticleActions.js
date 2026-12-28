@@ -1,72 +1,102 @@
 /* ============================================================
- * Действия над статьёй/символами/формулами (вызовы API)
+ * Действия над статьёй/символами/уравнениями/блоками (вызовы API)
+ *
+ * Все мутирующие эндпоинты возвращают PatchResultOut, поэтому
+ * применяем результат единообразно через applyPatchResult.
  * ============================================================ */
-import { api } from "../api/client.js";
-import { store, setStatus, loadArticle, updateValidationBadge } from "../store/index.js";
+import { api, errorMessage } from "../api/client.js";
+import { store, setStatus, applyPatchResult, loadArticle, refreshIssues } from "../store/index.js";
 
-/** Универсальный хелпер: выполнить запрос, обновить issues/article/status */
-async function call(method, url, body, { reload = true, statusMsg = null } = {}) {
-  const res = await api(method, url, body);
+async function patchCall(promise, successMsg) {
+  const res = await promise;
   if (!res.ok) {
-    setStatus("Ошибка: " + (res.error?.message || "?"), "error");
+    setStatus("Ошибка: " + errorMessage(res), "error");
     return false;
   }
-  store.issues = res.issues || [];
-  if (reload) await loadArticle();
-  if (statusMsg) setStatus(statusMsg, "ok");
+  applyPatchResult(res);
+  // эндпоинты возвращают 200 даже при applied=false (ошибки валидации)
+  if (res.data?.applied === false) return false;
+  if (successMsg) setStatus(successMsg, "ok");
   return true;
 }
 
-export async function importTex(tex) {
-  setStatus("Импорт…", "info");
-  const res = await api("POST", "/api/import", { body: tex });
-  if (!res.ok) {
-    setStatus("Ошибка импорта: " + (res.error?.message || "?"), "error");
-    store.issues = res.issues || [];
-    return;
-  }
-  store.issues = res.issues || [];
-  if (res.data?.saved) {
-    store.article = res.data.article;
-    setStatus("Импорт применён", "ok");
-  } else {
-    const errs = store.issues.filter((i) => i.severity === "error").length;
-    setStatus(`Импорт не сохранён: ${errs} ошибок`, "error");
-  }
-  updateValidationBadge();
+/** Перезагрузка статьи + валидации из БД. */
+export async function reload() {
+  return loadArticle();
 }
 
-export async function refreshFromDb() {
-  await loadArticle();
-  setStatus("Обновлено из БД", "ok");
+/** Перепроверить текущую статью. */
+export async function validate() {
+  return refreshIssues();
+}
+
+/** Текущий canonical TeX статьи (для редактора). */
+export async function getTex() {
+  const res = await api.getLatex();
+  if (!res.ok) {
+    setStatus("Ошибка: " + errorMessage(res), "error");
+    return null;
+  }
+  return res.data;
+}
+
+/** Разобрать TeX из редактора и применить diff. */
+export async function applyTex(tex) {
+  return patchCall(api.applyLatex(tex), "TeX применён");
+}
+
+// ---- символы ----
+export const saveSymbol = (symbol) => patchCall(api.upsertSymbol(symbol), "Символ сохранён");
+export const deleteSymbol = (key) => patchCall(api.deleteSymbol(key), "Символ удалён");
+
+// ---- уравнения ----
+export const saveEquation = (equation) => patchCall(api.upsertEquation(equation), "Уравнение сохранено");
+export const deleteEquation = (eqId) => patchCall(api.deleteEquation(eqId), "Уравнение удалено");
+
+// ---- блоки ----
+export const saveBlock = (block) => patchCall(api.upsertBlock(block), "Блок сохранён");
+export const deleteBlock = (blockId) => patchCall(api.deleteBlock(blockId), "Блок удалён");
+
+// ---- привязки ----
+export const linkEquation = (blockId, eqId) => patchCall(api.linkEquation(blockId, eqId), "Уравнение привязано");
+export const unlinkEquation = (blockId, eqId) => patchCall(api.unlinkEquation(blockId, eqId), "Уравнение отвязано");
+export const linkSymbol = (blockId, key) => patchCall(api.linkSymbol(blockId, key), "Символ привязан");
+export const unlinkSymbol = (blockId, key) => patchCall(api.unlinkSymbol(blockId, key), "Символ отвязан");
+
+// ---- мета ----
+export const setTitle = (title) => patchCall(api.setTitle(title), "Заголовок сохранён");
+export const setPreamble = (preamble) => patchCall(api.setPreamble(preamble), "Преамбула сохранена");
+
+// ---- безопасные авто-исправления ----
+function buildSafeFixOps(issues) {
+  const ops = [];
+  for (const iss of issues || []) {
+    if (iss.severity !== "error" || !iss.fixable) continue;
+    if (iss.code === "E_SYMBOL_UNKNOWN" && iss.payload?.where === "block.symbol_keys") {
+      if (iss.block_id && iss.symbol_key)
+        ops.push({ op: "unlink_symbol_from_block", block_id: iss.block_id, symbol_key: iss.symbol_key });
+    } else if (iss.code === "E_EQUATION_UNKNOWN" && iss.payload?.where === "block.eq_ids") {
+      if (iss.block_id && iss.eq_id)
+        ops.push({ op: "unlink_eq_from_block", block_id: iss.block_id, eq_id: iss.eq_id });
+    } else if (iss.code === "E_EQ_NOT_LINKED") {
+      if (iss.block_id && iss.eq_id)
+        ops.push({ op: "link_eq_to_block", block_id: iss.block_id, eq_id: iss.eq_id });
+    }
+  }
+  const seen = new Set();
+  return ops.filter((op) => {
+    const sig = JSON.stringify(op);
+    if (seen.has(sig)) return false;
+    seen.add(sig);
+    return true;
+  });
 }
 
 export async function fixSafe() {
-  const res = await api("POST", "/api/fix");
-  if (!res.ok) {
-    setStatus("Ошибка починки", "error");
-    return;
+  const ops = buildSafeFixOps(store.issues);
+  if (!ops.length) {
+    setStatus("Нет безопасных исправлений", "info");
+    return false;
   }
-  store.article = res.data.article;
-  store.issues = res.data.remaining || [];
-  setStatus(`Починено: ${res.data.applied.length}`, "ok");
-  updateValidationBadge();
+  return patchCall(api.patch(ops, "safe fix"), `Исправлено: ${ops.length}`);
 }
-
-export const saveSymbol = (payload) => call("POST", "/api/symbols", payload);
-export const patchSymbol = (key, payload) =>
-  call("PATCH", `/api/symbols/${encodeURIComponent(key)}`, payload);
-export const deleteSymbol = (key) =>
-  call("DELETE", `/api/symbols/${encodeURIComponent(key)}`);
-export const addForm = (key, latex) =>
-  call("POST", `/api/symbols/${encodeURIComponent(key)}/forms`, {
-    latex: latex.trim(),
-    is_canonical: false,
-    note: "",
-  });
-export const removeForm = (key, latex) =>
-  call(
-    "DELETE",
-    `/api/symbols/${encodeURIComponent(key)}/forms/${encodeURIComponent(latex)}`,
-  );
-export const saveEquation = (payload) => call("POST", "/api/equations", payload);

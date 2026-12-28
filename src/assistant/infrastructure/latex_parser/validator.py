@@ -53,14 +53,6 @@ class LatexArticleValidator:
                         block_id=b.block_id, eq_id=eq_id,
                         payload={"declared_in": eq.block_id, "found_in": b.block_id},
                     ))
-            for eq_id in b.refs_eq:
-                if eq_id not in art.equations:
-                    out.append(issue(
-                        R_E_EQUATION_UNKNOWN,
-                        f"Блок {b.block_id} ссылается на несуществующее уравнение {eq_id}",
-                        block_id=b.block_id, eq_id=eq_id,
-                        payload={"where": "block.refs_eq"},
-                    ))
         for eq in art.equations.values():
             b = art.blocks.get(eq.block_id)
             if b and eq.eq_id not in b.eq_ids:
@@ -84,21 +76,13 @@ class LatexArticleValidator:
                         block_id=b.block_id, symbol_key=k,
                         payload={"where": "block.symbol_keys"},
                     ))
-            for k in b.refs_sym:
-                if k not in art.symbols:
-                    out.append(issue(
-                        R_E_SYMBOL_UNKNOWN,
-                        f"Блок {b.block_id} ссылается на несуществующий символ {k}",
-                        block_id=b.block_id, symbol_key=k,
-                        payload={"where": "block.refs_sym"},
-                    ))
         return out
 
     # ---- eq → symbols / derived_from ----
     def _check_eq_links(self, art: Article) -> list[ValidationIssue]:
         out = []
         for eq in art.equations.values():
-            for where, keys in (("eq.symbols", eq.symbols)):
+            for where, keys in (("eq.symbols", eq.symbols),):
                 for k in keys:
                     if k not in art.symbols:
                         out.append(issue(
@@ -113,7 +97,7 @@ class LatexArticleValidator:
                     out.append(issue(
                         R_E_EQUATION_UNKNOWN,
                         f"Уравнение {eq.eq_id} выведено из несуществующего {d}",
-                        eq_id=eq.eq_id, eq_id_missing=d,
+                        eq_id=eq.eq_id,
                         payload={"where": "eq.derived_from", "missing": d},
                     ))
         return out

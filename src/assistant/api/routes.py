@@ -29,7 +29,7 @@ def get_parser(c: Container = Depends(get_container)):
     return c.parser
 
 def get_diff_service(c: Container = Depends(get_container)):
-    return c.diff_service
+    return c.article_diff_service
 
 @router.get("/article/latex", response_class=PlainTextResponse)
 def get_article_latex(

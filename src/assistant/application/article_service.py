@@ -45,7 +45,7 @@ class ArticleService:
         """
         current = self._repo.load()
 
-        next_article, op_issues = self.apply_patch(current, patch.ops)
+        next_article, op_issues = self.apply_ops_patch(current, patch.ops)
         sem_issues = self._validator.validate(next_article)
 
         all_issues = list(op_issues) + list(sem_issues)
@@ -103,7 +103,7 @@ class ArticleService:
         """
         return self.apply_patch(patch, dry_run=False)
 
-    def apply_patch(self, article: Article, ops: list[dict[str, Any]]) -> tuple[Article, list[ValidationIssue]]:
+    def apply_ops_patch(self, article: Article, ops: list[dict[str, Any]]) -> tuple[Article, list[ValidationIssue]]:
         """Применяет операции к копии статьи. Возвращает (article', issues).
 
         Ошибки операционного уровня (неизвестный op, отсутствует цель) не
@@ -127,6 +127,7 @@ class ArticleService:
 
             # дубликаты upsert в одном патче
             key = handler["id_of"](raw)
+
             if key is not None:
                 sig = f"{op}:{key}"
                 if sig in seen_ids:
@@ -144,8 +145,8 @@ class ArticleService:
 
 
     # ---------- handlers ----------
-
-    def _apply_upsert_symbol(self, art: Article, raw: dict) -> list[ValidationIssue]:
+    @staticmethod
+    def _apply_upsert_symbol(art: Article, raw: dict) -> list[ValidationIssue]:
         data = raw.get("symbol") or {}
         key = data.get("key")
         if not key:
@@ -173,8 +174,8 @@ class ArticleService:
             pass
         return []
 
-
-    def _apply_delete_symbol(self, art: Article, raw: dict) -> list[ValidationIssue]:
+    @staticmethod
+    def _apply_delete_symbol(art: Article, raw: dict) -> list[ValidationIssue]:
         key = raw.get("key")
         if not key:
             return [issue(R_E_OP_TARGET_MISSING, "delete_symbol без key",
@@ -194,8 +195,8 @@ class ArticleService:
                 b.symbol_keys.remove(key)
         return []
 
-
-    def _apply_upsert_equation(self, art: Article, raw: dict) -> list[ValidationIssue]:
+    @staticmethod
+    def _apply_upsert_equation(art: Article, raw: dict) -> list[ValidationIssue]:
         data = raw.get("equation") or {}
         eq_id = data.get("eq_id")
         if not eq_id:
@@ -233,8 +234,8 @@ class ArticleService:
 
         return []
 
-
-    def _apply_delete_equation(self, art: Article, raw: dict) -> list[ValidationIssue]:
+    @staticmethod
+    def _apply_delete_equation(art: Article, raw: dict) -> list[ValidationIssue]:
         eq_id = raw.get("eq_id")
         if not eq_id:
             return [issue(R_E_OP_TARGET_MISSING, "delete_equation без eq_id",
@@ -257,8 +258,8 @@ class ArticleService:
                 other.derived_from.remove(eq_id)
         return []
 
-
-    def _apply_upsert_block(self, art: Article, raw: dict) -> list[ValidationIssue]:
+    @staticmethod
+    def _apply_upsert_block(art: Article, raw: dict) -> list[ValidationIssue]:
         data = raw.get("block") or {}
         block_id = data.get("block_id")
         if not block_id:
@@ -293,8 +294,8 @@ class ArticleService:
                 eq.block_id = ""  # станет ошибкой в валидаторе — это честно
         return []
 
-
-    def _apply_delete_block(self, art: Article, raw: dict) -> list[ValidationIssue]:
+    @staticmethod
+    def _apply_delete_block(art: Article, raw: dict) -> list[ValidationIssue]:
         block_id = raw.get("block_id")
         if not block_id:
             return [issue(R_E_OP_TARGET_MISSING, "delete_block без block_id",
@@ -313,8 +314,8 @@ class ArticleService:
             eq.derived_from = [d for d in eq.derived_from if d not in to_drop]
         return []
 
-
-    def _apply_link_eq(self, art: Article, raw: dict) -> list[ValidationIssue]:
+    @staticmethod
+    def _apply_link_eq(art: Article, raw: dict) -> list[ValidationIssue]:
         block_id = raw.get("block_id"); eq_id = raw.get("eq_id")
         b = art.blocks.get(block_id); eq = art.equations.get(eq_id)
         if not b or not eq:
@@ -331,8 +332,8 @@ class ArticleService:
             b.eq_ids.append(eq_id)
         return []
 
-
-    def _apply_unlink_eq(self, art: Article, raw: dict) -> list[ValidationIssue]:
+    @staticmethod
+    def _apply_unlink_eq(art: Article, raw: dict) -> list[ValidationIssue]:
         block_id = raw.get("block_id"); eq_id = raw.get("eq_id")
         b = art.blocks.get(block_id); eq = art.equations.get(eq_id)
         if not b or not eq:
@@ -346,8 +347,8 @@ class ArticleService:
             eq.block_id = ""
         return []
 
-
-    def _apply_link_sym(self, art: Article, raw: dict) -> list[ValidationIssue]:
+    @staticmethod
+    def _apply_link_sym(art: Article, raw: dict) -> list[ValidationIssue]:
         block_id = raw.get("block_id"); key = raw.get("symbol_key")
         b = art.blocks.get(block_id)
         if not b or key not in art.symbols:
@@ -359,8 +360,8 @@ class ArticleService:
             b.symbol_keys.append(key)
         return []
 
-
-    def _apply_unlink_sym(self, art: Article, raw: dict) -> list[ValidationIssue]:
+    @staticmethod
+    def _apply_unlink_sym(art: Article, raw: dict) -> list[ValidationIssue]:
         block_id = raw.get("block_id"); key = raw.get("symbol_key")
         b = art.blocks.get(block_id)
         if not b:
@@ -372,13 +373,13 @@ class ArticleService:
             b.symbol_keys.remove(key)
         return []
 
-
-    def _apply_set_title(self, art: Article, raw: dict) -> list[ValidationIssue]:
+    @staticmethod
+    def _apply_set_title(art: Article, raw: dict) -> list[ValidationIssue]:
         art.title = raw.get("title", "")
         return []
 
-
-    def _apply_set_preamble(self, art: Article, raw: dict) -> list[ValidationIssue]:
+    @staticmethod
+    def _apply_set_preamble(art: Article, raw: dict) -> list[ValidationIssue]:
         art.preamble = raw.get("preamble", "")
         return []
 
@@ -390,10 +391,10 @@ class ArticleService:
         "delete_equation":         {"fn": _apply_delete_equation,     "id_of": lambda r: r.get("eq_id")},
         "upsert_block":            {"fn": _apply_upsert_block,        "id_of": lambda r: (r.get("block") or {}).get("block_id")},
         "delete_block":            {"fn": _apply_delete_block,        "id_of": lambda r: r.get("block_id")},
-        "link_eq_to_block":        {"fn": _apply_link_eq,             "id_of": None},
-        "unlink_eq_from_block":    {"fn": _apply_unlink_eq,           "id_of": None},
-        "link_symbol_to_block":    {"fn": _apply_link_sym,            "id_of": None},
-        "unlink_symbol_from_block":{"fn": _apply_unlink_sym,          "id_of": None},
-        "set_title":               {"fn": _apply_set_title,           "id_of": None},
-        "set_preamble":            {"fn": _apply_set_preamble,        "id_of": None},
+        "link_eq_to_block":        {"fn": _apply_link_eq,             "id_of": lambda r: None},
+        "unlink_eq_from_block":    {"fn": _apply_unlink_eq,           "id_of": lambda r: None},
+        "link_symbol_to_block":    {"fn": _apply_link_sym,            "id_of": lambda r: None},
+        "unlink_symbol_from_block":{"fn": _apply_unlink_sym,          "id_of": lambda r: None},
+        "set_title":               {"fn": _apply_set_title,           "id_of": lambda r: None},
+        "set_preamble":            {"fn": _apply_set_preamble,        "id_of": lambda r: None},
     }

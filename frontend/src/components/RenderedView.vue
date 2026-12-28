@@ -74,6 +74,13 @@ function render() {
   if (!el) return;
   el.innerHTML = "";
 
+  if (props.article?.title) {
+    const h = document.createElement("h2");
+    h.className = "article-title";
+    h.textContent = props.article.title;
+    el.appendChild(h);
+  }
+
   const blocks = Object.values(props.article?.blocks || {}).sort(
     (a, b) => (a.order ?? 0) - (b.order ?? 0),
   );

@@ -1,11 +1,12 @@
 <script setup>
 import { computed } from "vue";
 import { ISSUE_ACTIONS } from "../composables/helpers.js";
+import { validate, fixSafe } from "../composables/useArticleActions.js";
 
 const props = defineProps({
   issues: { type: Array, default: () => [] },
 });
-defineEmits(["action", "fix-safe"]);
+defineEmits(["action"]);
 
 const errors = computed(() => props.issues.filter((i) => i.severity === "error"));
 const warnings = computed(() => props.issues.filter((i) => i.severity === "warning"));
@@ -18,7 +19,8 @@ const ordered = computed(() => [...errors.value, ...warnings.value]);
     <div class="issues-header">
       <span class="badge badge-error">{{ errors.length }} ошибок</span>
       <span class="badge badge-warning">{{ warnings.length }} предупреждений</span>
-      <button :disabled="!fixable" @click="$emit('fix-safe')">Починить безопасное</button>
+      <button @click="validate">Проверить</button>
+      <button :disabled="!fixable" @click="fixSafe">Починить безопасное</button>
     </div>
     <div v-if="!issues.length" class="empty ok">Валидатор: ошибок нет</div>
     <div

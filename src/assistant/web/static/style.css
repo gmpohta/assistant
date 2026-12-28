@@ -28,19 +28,19 @@ body {
 
 #layout {
   display: grid;
-  grid-template-columns: 320px 1fr 360px;
+  grid-template-columns: 300px 1fr 380px;
   grid-template-rows: 1fr auto;
   grid-template-areas:
     "graph editor chat"
-    "graph issues chat";
+    "issues issues chat";
   height: 100vh;
   gap: 8px;
   padding: 8px;
 }
 
-#graph-panel  { grid-area: graph; }
-#editor-panel { grid-area: editor; }
-#chat-panel   { grid-area: chat; }
+#graph-panel     { grid-area: graph; }
+#editor-panel    { grid-area: editor; }
+#chat-panel      { grid-area: chat; }
 #validator-panel { grid-area: issues; }
 
 #graph-panel, #editor-panel, #chat-panel, #validator-panel {
@@ -385,3 +385,153 @@ body {
 
 .empty { color: var(--muted); font-size: 12px; padding: 8px; text-align: center; }
 .empty.ok { color: var(--ok); }
+
+/* ---------- кнопки добавления / заголовки панелей ---------- */
+.btn-add {
+  border: 1px dashed var(--accent);
+  background: #eef4ff;
+  color: var(--accent);
+  padding: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.btn-add:hover { background: #e0ebff; }
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.panel-header button {
+  border: 1px solid var(--border);
+  background: #fff;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.panel-header button:hover { background: #f3f4f6; }
+
+/* ---------- блоки/уравнения в списках ---------- */
+.block-eqs {
+  margin-top: 6px;
+  border-top: 1px dashed var(--border);
+  padding-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.block-eq {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.block-eq:hover { background: #f3f4f6; }
+.eq-id { font-family: ui-monospace, monospace; font-weight: 600; font-size: 11px; }
+.eq-block { font-family: ui-monospace, monospace; color: var(--muted); font-size: 11px; }
+.eq-latex { font-family: ui-monospace, monospace; font-size: 12px; margin-top: 4px; word-break: break-all; }
+.eq-latex-mini {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.article-title { margin: 0 0 12px; font-size: 20px; }
+
+/* ---------- мета-таб ---------- */
+#tab-meta { gap: 12px; }
+#tab-meta label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.btn-inline {
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  background: #fff;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.btn-inline:hover { background: #f3f4f6; }
+
+/* ---------- поля форм (группы, чекбоксы) ---------- */
+.field-group {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.field-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.form-row input[type="radio"] { flex-shrink: 0; }
+.form-row input.grow { flex: 1; min-width: 80px; }
+.form-row input[placeholder] { width: 120px; }
+
+.btn-mini {
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 2px 6px;
+}
+.btn-mini:hover { background: #f3f4f6; }
+
+.chip-checkbox-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 120px;
+  overflow: auto;
+}
+.chip-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  background: #f8fafc;
+  cursor: pointer;
+}
+.chip-checkbox:hover { background: #eef2f7; }
+
+.hint { color: var(--muted); font-size: 11px; }
+
+/* ---------- chat stub ---------- */
+.chat-empty {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  padding: 24px 8px;
+}

@@ -1,23 +1,36 @@
 <script setup>
 import { computed } from "vue";
+import { store, openDialog } from "../store/index.js";
+import { deleteBlock } from "../composables/useArticleActions.js";
 
 const props = defineProps({
   block: { type: Object, required: true },
-  issues: { type: Array, default: () => [] },
   active: { type: Boolean, default: false },
 });
-defineEmits(["select"]);
 
+const blockIssues = computed(() =>
+  store.issues.filter((i) => i.block_id === props.block.block_id),
+);
 const blockErrors = computed(() =>
-  props.issues.filter(
-    (i) => i.block_id === props.block.block_id && i.severity === "error",
-  ),
+  blockIssues.value.filter((i) => i.severity === "error"),
 );
 const blockWarnings = computed(() =>
-  props.issues.filter(
-    (i) => i.block_id === props.block.block_id && i.severity === "warning",
-  ),
+  blockIssues.value.filter((i) => i.severity === "warning"),
 );
+const equations = computed(() =>
+  (props.block.eq_ids || [])
+    .map((id) => store.article?.equations?.[id])
+    .filter(Boolean),
+);
+
+function select() {
+  store.activeBlockId = props.block.block_id;
+}
+
+async function onDelete() {
+  if (!confirm(`Удалить блок ${props.block.block_id}?`)) return;
+  await deleteBlock(props.block.block_id);
+}
 </script>
 
 <template>
@@ -28,7 +41,7 @@ const blockWarnings = computed(() =>
       'has-warning': !blockErrors.length && blockWarnings.length,
       active,
     }"
-    @click="$emit('select', block.block_id)"
+    @click="select"
   >
     <div class="card-head">
       <span class="block-id">{{ block.block_id }}</span>
@@ -40,6 +53,24 @@ const blockWarnings = computed(() =>
       <span>order {{ block.order }}</span>
       <span>eq: {{ (block.eq_ids || []).length }}</span>
       <span>sym: {{ (block.symbol_keys || []).length }}</span>
+    </div>
+    <div v-if="block.summary" class="card-note">{{ block.summary }}</div>
+
+    <div v-if="equations.length" class="block-eqs">
+      <div
+        v-for="eq in equations"
+        :key="eq.eq_id"
+        class="block-eq"
+        @click.stop="openDialog({ type: 'equation-edit', eq })"
+      >
+        <span class="eq-id">{{ eq.eq_id }}</span>
+        <span class="eq-latex-mini">{{ eq.latex }}</span>
+      </div>
+    </div>
+
+    <div class="card-actions">
+      <button @click.stop="openDialog({ type: 'block-edit', block })">Изменить</button>
+      <button @click.stop="onDelete">Удалить</button>
     </div>
   </div>
 </template>

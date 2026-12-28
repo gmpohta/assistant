@@ -1,30 +1,80 @@
 /* ============================================================
  * API client — обёртка над fetch к FastAPI (/api)
+ *
+ * Контракт ответов (актуальный backend):
+ *   GET  /article             -> ArticleOut
+ *   GET  /article/validate    -> IssueOut[]
+ *   GET  /article/latex       -> plain text
+ *   POST /article/latex       -> PatchResultOut (text/plain на входе)
+ *   POST /article/patch[...]  -> PatchResultOut
+ *   POST/DELETE symbols/equations/blocks/links, PUT title/preamble
+ *                              -> PatchResultOut {applied, issues, article}
+ *   ошибки -> HTTP != 2xx + {error: {code, message, ...}}
+ *
+ * Все методы возвращают { status, ok, data }.
  * ============================================================ */
 
-/**
- * @param {"GET"|"POST"|"PATCH"|"DELETE"} method
- * @param {string} url
- * @param {unknown} [body] — объект, сериализуется в JSON
- * @returns {Promise<{status: number, ok?: boolean, data?: any, issues?: any[], error?: {code?: string, message?: string}}>}
- */
-export async function api(method, url, body) {
-  const opts = { method, headers: {} };
-  if (body !== undefined) {
-    opts.headers["Content-Type"] = "application/json";
-    opts.body = JSON.stringify(body);
+const BASE = "/api";
+
+async function request(method, url, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  let body;
+
+  if (options.raw !== undefined) {
+    // сырое тело (например, TeX) — text/plain
+    headers["Content-Type"] = "text/plain";
+    body = options.raw;
+  } else if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(options.body);
   }
-  const r = await fetch(url, opts);
-  const ct = r.headers.get("content-type") || "";
-  if (ct.includes("application/json")) {
-    const j = await r.json();
-    return { status: r.status, ...j };
-  }
-  return { status: r.status, ok: r.ok, data: await r.text(), issues: [] };
+
+  const resp = await fetch(BASE + url, { method, headers, body });
+  const ct = resp.headers.get("content-type") || "";
+  const data = ct.includes("application/json")
+    ? await resp.json()
+    : await resp.text();
+
+  return { status: resp.status, ok: resp.ok, data };
 }
 
-/** Читает текст /api/tex (plain text) */
-export async function fetchTex() {
-  const r = await fetch("/api/tex");
-  return r.text();
+/** Достаёт текст ошибки из ответа ({error: {message}}) либо fallback. */
+export function errorMessage(res) {
+  return res?.data?.error?.message || `HTTP ${res?.status ?? "?"}`;
 }
+
+export const api = {
+  // ---- статья ----
+  getArticle: () => request("GET", "/article"),
+  validate: () => request("GET", "/article/validate"),
+  getLatex: () => request("GET", "/article/latex"),
+  applyLatex: (tex) => request("POST", "/article/latex", { raw: tex }),
+  patch: (ops, comment = "") => request("POST", "/article/patch", { body: { ops, comment } }),
+  dryRun: (ops, comment = "") => request("POST", "/article/patch/dry-run", { body: { ops, comment } }),
+
+  // ---- символы ----
+  upsertSymbol: (symbol) => request("POST", "/symbols", { body: symbol }),
+  deleteSymbol: (key) => request("DELETE", `/symbols/${encodeURIComponent(key)}`),
+
+  // ---- уравнения ----
+  upsertEquation: (equation) => request("POST", "/equations", { body: equation }),
+  deleteEquation: (eqId) => request("DELETE", `/equations/${encodeURIComponent(eqId)}`),
+
+  // ---- блоки ----
+  upsertBlock: (block) => request("POST", "/blocks", { body: block }),
+  deleteBlock: (blockId) => request("DELETE", `/blocks/${encodeURIComponent(blockId)}`),
+
+  // ---- привязки ----
+  linkEquation: (blockId, eqId) =>
+    request("POST", `/blocks/${encodeURIComponent(blockId)}/equations/${encodeURIComponent(eqId)}`),
+  unlinkEquation: (blockId, eqId) =>
+    request("DELETE", `/blocks/${encodeURIComponent(blockId)}/equations/${encodeURIComponent(eqId)}`),
+  linkSymbol: (blockId, key) =>
+    request("POST", `/blocks/${encodeURIComponent(blockId)}/symbols/${encodeURIComponent(key)}`),
+  unlinkSymbol: (blockId, key) =>
+    request("DELETE", `/blocks/${encodeURIComponent(blockId)}/symbols/${encodeURIComponent(key)}`),
+
+  // ---- мета ----
+  setTitle: (title) => request("PUT", "/article/title", { body: { title } }),
+  setPreamble: (preamble) => request("PUT", "/article/preamble", { body: { preamble } }),
+};

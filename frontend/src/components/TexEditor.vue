@@ -6,7 +6,7 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import CodeMirror from 'codemirror'
 import 'codemirror/lib/codemirror.css'
-import 'codemirror/mode/javascript/javascript'
+import 'codemirror/mode/stex/stex'
 import 'codemirror/addon/edit/closebrackets'
 
 
@@ -16,7 +16,7 @@ let editor = null
 
 onMounted(() => {
   editor = CodeMirror.fromTextArea(editorRef.value, {
-    mode: 'javascript',
+    mode: 'stex',
     lineNumbers: true,
     autoCloseBrackets: true,
     tabSize: 2,

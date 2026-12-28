@@ -1,6 +1,6 @@
 from __future__ import annotations
 from assistant.domain.models.article import Article, Symbol, Equation, Block
-from assistant.domain.dto.article_dto import ValidationIssue
+from assistant.domain.dto.article_dto import ValidationIssue, PatchResult
 from . import schemas
 
 
@@ -70,7 +70,9 @@ def article_out(art: Article) -> schemas.ArticleOut:
     )
 
 
-def patch_result_out(result) -> schemas.PatchResultOut:
+def patch_result_out(result: PatchResult) -> schemas.PatchResultOut:
+    print('*********************')
+    print(result)
     return schemas.PatchResultOut(
         applied=result.applied,
         issues=[issue_out(i) for i in result.issues],
